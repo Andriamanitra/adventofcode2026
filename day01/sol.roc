@@ -12,9 +12,9 @@ solve = |sort_fn| {
             Ok(n) => Ok(n+1)
             Err(Missing) => Ok(1)
         }
-        counts = List.fold(ids, Dict.empty(), |dict, k| Dict.update(dict, k, add1))
-
-        Dict.to_list(counts)
+        ids
+        |> List.fold(Dict.empty(), |dict, k| Dict.update(dict, k, add1))
+        |> Dict.to_list
         |> sort_fn(|(_, count)| count)
         |> List.take_first(3)
         |> List.fold(1, |acc, (id, _)| acc * id)
