@@ -1,10 +1,13 @@
 from collections import Counter
 
 
+COLORS = "roygbv"
+
+
 def part1(program: str) -> int:
     dist = 0
     for color in program:
-        c = "roygbv".index(color)
+        c = COLORS.index(color)
         d = dist % 6
         if c == d:
             dist += 6
@@ -14,18 +17,19 @@ def part1(program: str) -> int:
             dist += 6 - (d - c)
     return dist
 
+
 def part2(program: str) -> int:
-    colors = Counter(program)
+    tally = Counter(program)
     distance = 0
-    gap = 6
-    COLORS_BY_PRIORITY = "rvbgyo"
-    for color in COLORS_BY_PRIORITY:
-        if colors[color]:
-            distance += gap + (colors[color] - 1) * 6
-            gap = 5
-        else:
-            gap -= 1
+    gap = len(COLORS)
+    priority_order = COLORS[0] + COLORS[:0:-1]
+    for color in priority_order:
+        if tally[color]:
+            distance += gap + (tally[color] - 1) * 6
+            gap = len(COLORS)
+        gap -= 1
     return distance
+
 
 assert part1("obbvb") == 16
 assert part1("roygbv") == 11
