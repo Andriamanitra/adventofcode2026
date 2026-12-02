@@ -11,7 +11,7 @@ Program :: List(I32).{
         source_code
         .to_utf8()
         .map_try(|color| match color {
-            114 => Ok(0)  # 'r'
+            114 => Ok(6)  # 'r'
             111 => Ok(1)  # 'o'
             121 => Ok(2)  # 'y'
             103 => Ok(3)  # 'g'
@@ -22,19 +22,12 @@ Program :: List(I32).{
         .map_ok(|instructions| Program.(instructions))
 
     maximize_distance : Program -> Program
-    maximize_distance = |Program.(instructions)| {
-        sorted = instructions.sort_by_reversed(|v| mod1(v, 6))
-        Program.(sorted)
-    }
+    maximize_distance = |Program.(instructions)|
+        Program.(instructions.sort_reversed())
 
     execute : Program -> I32
     execute = |Program.(instructions)|
         instructions.fold(0, travel)
-}
-
-mod1 = |a, b| match a % b {
-    0 => b
-    n => n
 }
 
 travel : I32, I32 -> I32
