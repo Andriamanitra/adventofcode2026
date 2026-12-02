@@ -17,7 +17,6 @@ def part1(program: str) -> int:
 def part2(program: str) -> int:
     colors = Counter(program)
     distance = 0
-    prev = 0
     gap = 6
     COLORS_BY_PRIORITY = "rvbgyo"
     for color in COLORS_BY_PRIORITY:
