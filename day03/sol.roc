@@ -9,10 +9,11 @@ iter_grid : Str -> Iter((I32, I32, Str))
 iter_grid = |input| {
     grid = input.split_on("\n").map(|row| row.to_utf8())
     grid.fold_with_index([].iter(), |iter, row, r| {
-        row.fold_with_index(iter, |it, byte, c| {
+        row.iter().with_index().map(|(c, byte)| {
             val = Str.from_utf8([byte]) ?? ""
-            it.append((r.to_i32_wrap(), c.to_i32_wrap(), val))
+            (r.to_i32_wrap(), c.to_i32_wrap(), val)
         })
+        |> iter.concat()
     })
 }
 
