@@ -5,13 +5,12 @@ app [main!] {
 import cli.Stdout
 import cli.Stdin
 
-iter_grid : Str -> Iter((I32, I32, Str))
+iter_grid : Str -> Iter((I32, I32, U8))
 iter_grid = |input| {
     grid = input.split_on("\n").map(|row| row.to_utf8())
     grid.fold_with_index([].iter(), |iter, row, r| {
         row.iter().with_index().map(|(c, byte)| {
-            val = Str.from_utf8([byte]) ?? ""
-            (r.to_i32_wrap(), c.to_i32_wrap(), val)
+            (r.to_i32_wrap(), c.to_i32_wrap(), byte)
         })
         |> iter.concat()
     })
@@ -21,7 +20,7 @@ solve_part1 : Str -> U64
 solve_part1 = |input| {
     var $corners = Set.empty()
     var $found = 0.U64
-    for (r, c, _) in iter_grid(input).keep_if(|(_, _, v)| v == "#") {
+    for (r, c, _) in iter_grid(input).keep_if(|(_, _, v)| v == '#') {
         $found = $found + $corners.to_list().count_if(|(c0, r0)|
             c0 < c and r0 < r and c-c0 == r-r0
             and Set.contains($corners, (c0, r))
@@ -35,7 +34,7 @@ solve_part1 = |input| {
 solve_part2 = |input| {
     var $corners = Set.empty()
     var $found = 0.U64
-    for (r, c, _) in iter_grid(input).keep_if(|(_, _, v)| v == "#") {
+    for (r, c, _) in iter_grid(input).keep_if(|(_, _, v)| v == '#') {
         $found = $found + $corners.to_list().count_if(|(c0, r0)| {
             dc = c - c0
             dr = r - r0
