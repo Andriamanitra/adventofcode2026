@@ -6,10 +6,10 @@ import cli.Stdout
 import cli.Stdin
 
 Button := [
-    Append(I32),
-    Multiply(I32),
-    Divide(I32),
-    Replace(I32, I32),
+    Append(U32),
+    Multiply(U32),
+    Divide(U32),
+    Replace(U32, U32),
     ToOctal,
     Backspace,
 ].{
@@ -18,66 +18,44 @@ Button := [
 
     from_quote : Str -> Try(Button, [BadQuotedBytes(Str)])
     from_quote = |raw| {
-        err = BadQuotedBytes(raw)
-        content = raw.drop_prefix("[").drop_suffix("]")
-        if content.count_utf8_bytes() != raw.count_utf8_bytes() - 2 {
-            return Err(err)
-        }
-
-        parse_digit : Str -> Try(I32, [BadQuotedBytes(Str)])
+        parse_digit : Str -> Try(U32, [BadQuotedBytes(Str)])
         parse_digit = |s| {
-            val = I32.from_str(s) ?? return Err(err)
+            val = U32.from_str(s) ?? return Err(BadQuotedBytes(raw))
             if 0 <= val and val < 10
                 Ok(val)
             else
-                Err(err)
+                Err(BadQuotedBytes(raw))
         }
 
-        parse_num : Str -> Try(I32, [BadQuotedBytes(Str)])
-        parse_num = |s|
-            I32.from_str(s).map_err(|_| err)
-
-        if content == "bksp" {
-            Ok(Backspace)
-        } else if content == "oct" {
-            Ok(ToOctal)
-        } else if content.starts_with("*") {
-            num = content.drop_prefix("*") |> parse_num()?
-            Ok(Multiply(num))
-        } else if content.starts_with("/") {
-            num = content.drop_prefix("/") |> parse_num()?
-            Ok(Divide(num))
-        } else if content.contains("->") {
-            {before, after} = content.split_first("->") ?? crash "unreachable"
-            a = parse_digit(before)?
-            b = parse_digit(after)?
-            Ok(Replace(a, b))
-        } else {
-            digit = parse_digit(content)?
-            Ok(Append(digit))
+        match raw {
+            "[bksp]" => Ok(Backspace)
+            "[oct]" => Ok(ToOctal)
+            "[*${n}]" => Ok(Multiply(parse_digit(n)?))
+            "[/${n}]" => Ok(Divide(parse_digit(n)?))
+            "[${a}->${b}]" => Ok(Replace(parse_digit(a)?, parse_digit(b)?))
+            "[${n}]" => Ok(Append(parse_digit(n)?))
+            _ => Err(BadQuotedBytes(raw))
         }
     }
 
-    octalify : I32 -> I32
+    octalify : U32 -> U32
     octalify = |value| {
-        conv = |digit_pos, remaining| {
-            if remaining < 8 {
-                I32.pow(10, digit_pos) * remaining
-            } else {
-                d = remaining // 8
-                r = remaining % 8
-                I32.pow(10, digit_pos) * r + conv(digit_pos + 1, d)
-            }
+        conv = |magnitude, remaining| {
+            if remaining < 8
+                return magnitude * remaining
+            d = remaining // 8
+            r = remaining % 8
+            magnitude * r + conv(magnitude * 10, d)
         }
 
-        conv(0, value)
+        conv(1, value)
     }
 
+    replacify : U32, U32, U32 -> U32
     replacify = |val, a, b| {
-        if val == a
-            return b
-        if val < 10
-            return val
+        if val == a return b
+        if val < 10 return val
+
         upper = replacify(val // 10, a, b)
         lastdigit = val % 10
         if lastdigit == a
@@ -86,7 +64,7 @@ Button := [
             upper * 10 + lastdigit
     }
 
-    press : Button, I32 -> I32
+    press : Button, U32 -> U32
     press = |self, val| match self {
         Append(digit) => val * 10 + digit
         Multiply(multiplier) => val * multiplier
@@ -99,14 +77,13 @@ Button := [
 
 parse_buttons : Str -> Try(Set(Button), _)
 parse_buttons = |button_str|
-    button_str
-    |> Str.trim()
+    button_str.trim()
     |> Str.split_on(" ")
     |> List.map_try(Button.from_quote)?
     |> Set.from_list()
     |> Ok
 
-solve_part1 : Str -> Try(I32, _)
+solve_part1 : Str -> Try(U32, _)
 solve_part1 = |button_string| {
     buttons = parse_buttons(button_string)?
 
@@ -125,18 +102,19 @@ solve_part1 = |button_string| {
     |> Ok
 }
 
-solve_part2 : Str -> Try(I32, _)
+solve_part2 : Str -> Try(U32, _)
 solve_part2 = |button_string| {
     buttons = parse_buttons(button_string)?
 
     press_all_buttons = |val|
-        buttons.map(|b| b.press(val))
+        buttons
+        .map(|b| b.press(val))
+        .keep_if(|v| v <= 9999)
 
     extend_set = |frontier, seen| {
         new_frontier =
             frontier
             .join_map(press_all_buttons)
-            .keep_if(|v| v <= 9999)
             .difference(seen)
 
         if new_frontier.is_empty()
@@ -145,7 +123,7 @@ solve_part2 = |button_string| {
             extend_set(new_frontier, seen.union(frontier))
     }
 
-    extend_set(Set.single(0), Set.empty())
+    extend_set(Set.single(0), Set.with_capacity(10000))
     |> Set.iter()
     |> Iter.sum()
     |> Ok
@@ -161,12 +139,12 @@ eq = |actual, expected| {
     True
 }
 
-expect eq("[/3]".Button,   Divide(3))
-expect eq("[0->9]".Button, Replace(0, 9))
-expect eq("[oct]".Button,  ToOctal)
-expect eq("[*5]".Button,   Multiply(5))
-expect eq("[3]".Button,    Append(3))
-expect eq("[bksp]".Button, Backspace)
+expect eq("[/3]", Button.Divide(3))
+expect eq("[0->9]", Button.Replace(0, 9))
+expect eq("[oct]", Button.ToOctal)
+expect eq("[*5]", Button.Multiply(5))
+expect eq("[3]", Button.Append(3))
+expect eq("[bksp]", Button.Backspace)
 
 expect eq(Button.octalify(0), 0)
 expect eq(Button.octalify(7), 7)
@@ -180,7 +158,7 @@ expect eq(Button.replacify(0, 0, 4), 4)
 expect eq(Button.replacify(808, 0, 4), 848)
 expect eq(Button.replacify(123123, 2, 4), 143143)
 expect eq(Button.replacify(111111, 1, 0), 0)
-expect eq(Button.replacify(9876543210, 5, 7), 9876743210)
+expect eq(Button.replacify(876543210, 5, 9), 876943210)
 
 expect eq(solve_part1("[9] [*9] [/2] [1->9] [oct] [bksp]")?, 4268)
 expect eq(solve_part2("[9] [*9] [/2] [1->9] [oct] [bksp]")?, 35332647)
